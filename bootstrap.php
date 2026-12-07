@@ -123,12 +123,21 @@ function json_response(array $payload, int $status = 200): never
 
 function request_json(): array
 {
-    $length = (int)($_SERVER['CONTENT_LENGTH'] ?? 0);
-    if ($length > 65536) {
+    $maxLength = 65536;
+    $length = $_SERVER['CONTENT_LENGTH'] ?? null;
+    if (is_scalar($length) && ctype_digit((string)$length) && (float)$length > $maxLength) {
         json_response(['error' => 'Permintaan terlalu besar.'], 413);
     }
-    $raw = file_get_contents('php://input');
-    $data = json_decode($raw === false ? '' : $raw, true);
+
+    $raw = file_get_contents('php://input', false, null, 0, $maxLength + 1);
+    if ($raw === false) {
+        json_response(['error' => 'Permintaan tidak dapat dibaca.'], 400);
+    }
+    if (strlen($raw) > $maxLength) {
+        json_response(['error' => 'Permintaan terlalu besar.'], 413);
+    }
+
+    $data = json_decode($raw, true);
     if (!is_array($data)) {
         json_response(['error' => 'Format permintaan tidak valid.'], 400);
     }
